@@ -16,14 +16,7 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-<<<<<<< HEAD
-const allowedOrigins = [
-  "http://localhost:5173",
-  "http://localhost:3000",
-];
-=======
-const allowedOrigins = ["http://localhost:5173", "http://192.168.1.123:5173"];
->>>>>>> cab9b6e (fix(seguridad): proteger registro, sanitizar entrada, corregir path traversal, cookies y job de limpieza)
+const allowedOrigins = ["http://localhost:5173", "http://localhost:3000"];
 
 app.use(
   cors({

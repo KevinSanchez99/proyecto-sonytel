@@ -16,7 +16,10 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const allowedOrigins = ["http://localhost:5173", "http://localhost:3000"];
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 app.use(
   cors({
@@ -27,7 +30,9 @@ app.use(
       if (allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(new Error("No permitido por CORS"));
+        const error = new Error("No permitido por CORS");
+        error.status = 403;
+        callback(error);
       }
     },
     credentials: true,
@@ -51,12 +56,11 @@ app.use("/api/dashboard", verifyToken, dashboardRoutes);
 // Middleware de Manejo de Errores Global
 app.use((err, req, res, next) => {
   console.error(err.stack);
-  res.status(500).json({
-    message: "Error interno del servidor",
-    error: err.message,
+  const status = err.status || err.statusCode || 500;
+  res.status(status).json({
+    message: status >= 500 ? "Error interno del servidor" : err.message,
   });
 });
-
 iniciarLimpiezaAutomatica();
 
 app.listen(PORT, () => {

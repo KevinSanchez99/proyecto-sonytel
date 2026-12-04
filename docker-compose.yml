@@ -1,0 +1,61 @@
+name: sonytel
+
+services:
+  # ---------- Base de datos ----------
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sonytel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en el archivo .env}
+      POSTGRES_DB: ${POSTGRES_DB:-sonytel_db}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # $$ evita que Compose reemplace la variable: la resuelve el contenedor
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # El puerto NO se publica: solo la API (dentro de la red de Docker) llega a la base.
+    # Para conectarte con una herramienta externa (DBeaver, psql), descomentá:
+    # ports:
+    #   - "5432:5432"
+
+  # ---------- API (Node.js + Express + Prisma) ----------
+  api:
+    build: ./Backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy # espera a que Postgres acepte conexiones
+    environment:
+      # Poné NODE_ENV=production en el .env solo si servís todo por HTTPS
+      # (en producción las cookies se marcan "Secure" y no viajan por HTTP).
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-sonytel}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sonytel_db}
+      SECRET_JWT_KEY: ${SECRET_JWT_KEY:?Definí SECRET_JWT_KEY en el archivo .env}
+      SALT_ROUND: ${SALT_ROUND:-10}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      DOTENV_CONFIG_QUIET: "true"
+    ports:
+      - "3000:3000"
+    volumes:
+      - uploads:/app/uploads # las fotos sobreviven a recrear el contenedor
+
+  # ---------- Frontend (React compilado, servido por nginx) ----------
+  web:
+    build:
+      context: ./Frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000/api}
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "5173:80"
+
+volumes:
+  pgdata:
+  uploads:

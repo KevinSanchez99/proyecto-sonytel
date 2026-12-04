@@ -1,0 +1,12 @@
+# Variables de entorno (docker compose lee el .env de la raíz)
+.env
+.env.*
+!.env.example
+
+# Dependencias y sistema
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Archivos de prueba
+cookies.txt

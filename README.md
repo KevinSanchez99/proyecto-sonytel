@@ -230,6 +230,18 @@ curl -b cookies.txt http://localhost:3000/api/dashboard
 - **Cabeceras con Helmet**, **CORS con lista blanca** configurable por entorno y **manejo global de errores** que no expone detalles internos en los errores 5xx.
 - **Contenedor sin privilegios**: la API corre con el usuario `node` y la base de datos no publica su puerto.
 
+## Tests
+
+Suite de integración (Vitest + Supertest) contra PostgreSQL real: autenticación, validación,
+permisos, subida de fotos, seguridad (CORS, path traversal, límite de intentos) y el job de limpieza.
+
+```bash
+cd Backend
+# Creá una base vacía solo para tests y definí TEST_DATABASE_URL en .env
+pnpm test             # una corrida
+pnpm test:coverage    # con reporte de cobertura (~94 % de líneas)
+```
+
 ## Próximos pasos
 
 - [ ] Tests automatizados (Vitest + Supertest) y CI con GitHub Actions

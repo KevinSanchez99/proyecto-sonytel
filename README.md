@@ -1,5 +1,7 @@
 # Sonytel · Sistema de gestión para taller de aires acondicionados
 
+[![CI](https://github.com/KevinSanchez99/proyecto-sonytel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KevinSanchez99/proyecto-sonytel/actions/workflows/ci.yml)
+
 Aplicación web full stack para gestionar un taller de reparación de aires acondicionados: carga de clientes y equipos, seguimiento del estado de cada reparación, fotos del equipo, garantías, comprobante en PDF y un panel con métricas del negocio.
 
 Fue desarrollado a partir de los requerimientos de un taller real.
@@ -30,7 +32,8 @@ Fue desarrollado a partir de los requerimientos de un taller real.
 | Frontend | React 19, Vite, Tailwind CSS 4, TanStack Query, React Router, Axios, jsPDF |
 | Backend | Node.js, Express 5, Prisma 7 (adapter `pg`), Zod, JWT, bcrypt, Multer, node-cron, Helmet |
 | Base de datos | PostgreSQL 16 |
-| Infraestructura | Docker, Docker Compose, nginx |
+| Infraestructura | Docker, Docker Compose, nginx, GitHub Actions |
+| Testing | Vitest, Supertest |
 
 ## Arquitectura
 
@@ -183,6 +186,8 @@ pnpm run dev                 # http://localhost:5173
 | `PORT` | Puerto de la API | `3000` |
 | `NODE_ENV` | `production` marca las cookies como `Secure` (requiere HTTPS) | `development` |
 | `ALLOWED_ORIGINS` | Orígenes permitidos por CORS, separados por coma | `http://localhost:5173` |
+| `UPLOADS_DIR` | Carpeta donde se guardan las fotos | `uploads/equipos` |
+| `TEST_DATABASE_URL` | Base de datos exclusiva para tests (el nombre debe contener `test`) | solo para `pnpm test` |
 
 **Frontend**: `VITE_API_URL` es la URL de la API tal como la ve el navegador (por defecto `http://localhost:3000/api`). Vite la incrusta al compilar.
 
@@ -226,26 +231,43 @@ curl -b cookies.txt http://localhost:3000/api/dashboard
 - **Contraseñas con bcrypt**, mensaje de error genérico en el login y límite de intentos.
 - **Validación de entrada con Zod**: los campos que no están en el schema se descartan antes de llegar a Prisma.
 - **Imágenes protegidas**: no hay carpeta pública; se sirven por un endpoint autenticado que normaliza el nombre del archivo (`path.basename`) y restringe la ruta a `uploads/equipos` (`sendFile` con `root`), lo que evita *path traversal*.
-- **Subidas acotadas**: límite de tamaño y de formato en Multer.
+- **Subidas acotadas**: límite de tamaño y de formato en Multer, con respuestas `400` (formato inválido) y `413` (archivo demasiado grande).
 - **Cabeceras con Helmet**, **CORS con lista blanca** configurable por entorno y **manejo global de errores** que no expone detalles internos en los errores 5xx.
 - **Contenedor sin privilegios**: la API corre con el usuario `node` y la base de datos no publica su puerto.
 
 ## Tests
 
-Suite de integración (Vitest + Supertest) contra PostgreSQL real: autenticación, validación,
+Suite de integración (Vitest + Supertest) contra un PostgreSQL real: autenticación, validación,
 permisos, subida de fotos, seguridad (CORS, path traversal, límite de intentos) y el job de limpieza.
+Son **72 tests** con ~94 % de cobertura de líneas.
+
+Los tests usan una base de datos **exclusiva** que se borra y se recrea en cada corrida. Su nombre debe
+contener `test`: si no, la suite se niega a correr para no tocar datos reales.
 
 ```bash
+# 1. Crear la base de tests (una sola vez)
+psql -U postgres -c "CREATE DATABASE sonytel_test;"
+
+# 2. Definir su URL en Backend/.env
+#    TEST_DATABASE_URL="postgresql://usuario:contraseña@localhost:5432/sonytel_test"
+
+# 3. Correr los tests
 cd Backend
-# Creá una base vacía solo para tests y definí TEST_DATABASE_URL en .env
 pnpm test             # una corrida
-pnpm test:coverage    # con reporte de cobertura (~94 % de líneas)
+pnpm test:watch       # se vuelve a ejecutar al guardar
+pnpm test:coverage    # con reporte de cobertura
 ```
+
+### Integración continua
+
+Cada push y cada pull request ejecutan [GitHub Actions](.github/workflows/ci.yml): los tests del backend
+(con un PostgreSQL temporal), el lint y el build del frontend, y la construcción de las imágenes de Docker.
 
 ## Próximos pasos
 
-- [ ] Tests automatizados (Vitest + Supertest) y CI con GitHub Actions
+- [x] Tests automatizados (Vitest + Supertest) y CI con GitHub Actions
 - [ ] Documentación interactiva con Swagger / OpenAPI
+- [ ] Validar los parámetros `:id` (hoy un id no numérico responde 500 en lugar de 400)
 - [ ] Paginación en los listados e índices en `estado`, `fecha_ingreso` y `cliente_id`
 - [ ] `estado` como `enum` de Prisma
 - [ ] Guardar el refresh token hasheado

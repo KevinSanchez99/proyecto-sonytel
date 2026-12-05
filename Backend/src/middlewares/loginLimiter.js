@@ -8,4 +8,6 @@ export const loginLimiter = rateLimit({
     },
     standardHeaders: true, 
     legacyHeaders: false,  
+    // Los tests de otras rutas inician sesión muchas veces: ahí se desactiva
+    skip: () => process.env.DISABLE_RATE_LIMIT === 'true',
 });
